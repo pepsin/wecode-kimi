@@ -27,9 +27,11 @@ export const wechatConfig = {
   qrTimeoutMs: getOptionalIntEnvVar('WECHAT_QR_TIMEOUT_MS', 480000),
 };
 
-// Kimi Web Configuration
+// Kimi Agent SDK Configuration
 export const kimiConfig = {
-  webUrl: getOptionalEnvVar('KIMI_WEB_URL', 'http://localhost:8080'),
+  thinking: getOptionalBoolEnvVar('KIMI_THINKING', true),
+  yoloMode: getOptionalBoolEnvVar('KIMI_YOLO_MODE', true), // Auto-approve tool calls
+  requestTimeoutMs: getOptionalIntEnvVar('KIMI_REQUEST_TIMEOUT_MS', 300000),
 };
 
 // Bot Configuration
@@ -50,7 +52,8 @@ export const fileConfig = {
 // Validate configuration
 export function validateConfig(): void {
   logger.info('Validating configuration...');
-  logger.info(`Kimi Web URL: ${kimiConfig.webUrl}`);
+  logger.info(`Thinking Mode: ${kimiConfig.thinking}`);
+  logger.info(`YOLO Mode: ${kimiConfig.yoloMode}`);
   logger.info('Configuration validated successfully');
 }
 

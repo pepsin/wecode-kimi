@@ -7,13 +7,13 @@ export const handleStatus: CommandHandler = async (message, _args, client) => {
   if (isHealthy) {
     const project = await kimiClient.getCurrentProject();
     const statusText = project 
-      ? `✅ Kimi Web 运行正常\n📁 当前项目: ${project.name}\n📂 路径: ${project.path}`
-      : '✅ Kimi Web 运行正常\n📁 当前项目: 无';
+      ? `✅ Kimi Agent SDK 运行正常\n📁 当前项目: ${project.name}\n📂 路径: ${project.path}`
+      : '✅ Kimi Agent SDK 运行正常\n📁 当前项目: 无';
     await client.sendText(message.from, statusText, message.contextToken);
   } else {
     await client.sendText(
       message.from,
-      '❌ 无法连接到 Kimi Web\n\n请确保已运行:\n  kimi web',
+      '❌ 无法连接到 Kimi CLI\n\n请确保已安装并配置 Kimi CLI:\n  https://code.kimi.com',
       message.contextToken
     );
   }

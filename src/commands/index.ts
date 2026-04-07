@@ -4,6 +4,7 @@ import { handleHelp } from './help.js';
 import { handleStatus } from './status.js';
 import { handleProjects } from './projects.js';
 import { handleNew } from './new.js';
+import { handleOpen } from './open.js';
 import { clearConversation } from '../handlers/prompt.js';
 
 // Command registry
@@ -82,6 +83,7 @@ export function registerAllCommands(): void {
   registerCommand('status', handleStatus);
   registerCommand('projects', handleProjects);
   registerCommand('new', handleNew);
+  registerCommand('open', handleOpen);
 
   registerCommand('clear', async (message, _args, client) => {
     await clearConversation(message.from);

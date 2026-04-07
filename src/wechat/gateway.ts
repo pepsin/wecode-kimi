@@ -68,9 +68,9 @@ async function getUpdates(
 
     const result = (await response.json()) as GetUpdatesResp;
 
-    // if (result.ret !== undefined && result.ret !== 0) {
-    logger.warn(`getUpdates error response: ${JSON.stringify(result)}`);
-    // }
+    if (result.ret !== undefined && result.ret !== 0) {
+      logger.warn(`getUpdates error response: ${JSON.stringify(result)}`);
+    }
 
     return result;
   } catch (err) {

@@ -5,6 +5,9 @@ import { logger } from '../utils/logger.js';
 // Store user's current project
 export const userCurrentProjects = new Map<string, { name: string; path: string }>();
 
+// Store pending project list for selection (userId -> projects array)
+export const pendingProjectSelections = new Map<string, Array<{ name: string; path: string }>>();
+
 export const handleProjects: CommandHandler = async (message, _args, client) => {
   try {
     const projects = await kimiClient.listProjects();
@@ -24,7 +27,8 @@ export const handleProjects: CommandHandler = async (message, _args, client) => 
 
     await client.sendText(message.from, text, message.contextToken);
 
-    // Store for selection handling (simplified - in real implementation, use pending-store)
+    // Store project list for number selection
+    pendingProjectSelections.set(message.from, projects);
     logger.info(`User ${message.from} viewed ${projects.length} projects`);
   } catch (err) {
     logger.error('Projects command failed:', err);

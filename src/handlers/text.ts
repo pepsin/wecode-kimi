@@ -2,6 +2,8 @@ import type { InternalMessage, WeChatClient } from '../wechat/types.js';
 import { isCommand, handleCommand } from '../commands/index.js';
 import { logger } from '../utils/logger.js';
 import { sendPrompt, startNewConversation } from './prompt.js';
+import { pendingProjectSelections, userCurrentProjects } from '../commands/projects.js';
+import { kimiClient } from '../kimi/client.js';
 
 /**
  * Handle text messages from users
@@ -27,8 +29,46 @@ export async function handleTextMessage(
     return;
   }
 
+  // Check if this is a project selection (number after viewing /projects)
+  const pendingProjects = pendingProjectSelections.get(message.from);
+  if (pendingProjects) {
+    const selectedIndex = parseInt(text, 10);
+    if (!isNaN(selectedIndex) && selectedIndex >= 1 && selectedIndex <= pendingProjects.length) {
+      const selectedProject = pendingProjects[selectedIndex - 1];
+      await handleProjectSwitch(message, client, selectedProject);
+      pendingProjectSelections.delete(message.from);
+      return;
+    }
+    // Clear pending selection if user sends non-number
+    pendingProjectSelections.delete(message.from);
+  }
+
   // It's a regular message - process as prompt
   await handlePrompt(message, client);
+}
+
+/**
+ * Handle project switch after user selects a number
+ */
+async function handleProjectSwitch(
+  message: InternalMessage,
+  client: WeChatClient,
+  project: { name: string; path: string }
+): Promise<void> {
+  logger.info(`User ${message.from} switching to project: ${project.name}`);
+  
+  try {
+    const success = await kimiClient.switchProject(message.from, project.path);
+    if (success) {
+      userCurrentProjects.set(message.from, project);
+      await client.sendText(message.from, `✅ 已切换到项目: ${project.name}`, message.contextToken);
+    } else {
+      await client.sendText(message.from, `❌ 切换项目失败`, message.contextToken);
+    }
+  } catch (err) {
+    logger.error('Failed to switch project:', err);
+    await client.sendText(message.from, `❌ 切换项目失败: ${err instanceof Error ? err.message : String(err)}`, message.contextToken);
+  }
 }
 
 /**

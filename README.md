@@ -1,15 +1,21 @@
 # WeCode Kimi Bot
 
-A WeChat bot that integrates with **Kimi CLI** (via `kimi web`), allowing you to interact with Kimi AI through WeChat messages.
+A WeChat bot that integrates with **Kimi CLI** via the official Agent SDK, allowing you to interact with Kimi AI through WeChat messages.
 
 ## Prerequisites
 
-1. **Kimi CLI** installed and available:
+1. **Kimi CLI** installed and authenticated:
    ```bash
    curl -LsSf https://code.kimi.com/install.sh | bash
    ```
 
 2. **Node.js** >= 20
+
+> ⚠️ **Note on Model Configuration**: This bot uses the default model configured in your Kimi CLI. The model `kimi-code/kimi-for-coding` is a special subscription offered by Moonshot (月之暗面) for Kimi Code users. Make sure your `~/.kimi/config.toml` has a valid model configured:
+> ```toml
+> default_model = "kimi-code/kimi-for-coding"  # or your available model
+> ```
+> Run `kimi models` to see available models in your account.
 
 ## Installation
 
@@ -27,41 +33,32 @@ cp .env.example .env
 
 Edit `.env`:
 ```env
-# Kimi Web URL (default: http://localhost:8080)
-KIMI_WEB_URL=http://localhost:8080
+# Optional: Kimi Agent SDK Configuration
+KIMI_THINKING=true
+KIMI_YOLO_MODE=true
 
-# Optional settings
+# Optional: Request timeout (ms) - default 5 minutes
+KIMI_REQUEST_TIMEOUT_MS=300000
+
+# Optional: Bot Settings
 LOG_LEVEL=info
 BOT_LOCALE=zh
+
+# Optional: WeChat QR Code timeout (ms)
+WECHAT_QR_TIMEOUT_MS=480000
 ```
 
 ## Usage
 
-### 1. Start Kimi Web
-
-First, start the Kimi web server in a separate terminal:
+### Start the Bot
 
 ```bash
-kimi web
+npm run dev   # Development mode
+# or
+npm start     # Production mode
 ```
 
-This will start a local web server (default: http://localhost:8080).
-
-### 2. Start the Bot
-
-In another terminal:
-
-```bash
-npm run dev
-```
-
-Or for production:
-```bash
-npm run build
-npm start
-```
-
-### 3. Authenticate with WeChat
+### Authenticate with WeChat
 
 On first run, a QR code will be displayed in the terminal. Scan it with WeChat to authenticate.
 
@@ -69,35 +66,45 @@ On first run, a QR code will be displayed in the terminal. Scan it with WeChat t
 
 - `/start` - Start using the bot
 - `/help` - Show help message
-- `/status` - Check Kimi web status
+- `/status` - Check Kimi CLI status
 - `/projects` - List available projects
+- `/open <path>` - Open/switch to a project directory
 - `/new` - Start a new conversation
 - `/clear` - Clear conversation history
 
+## Testing
+
+Run the mock test suite to verify the bot functionality without needing WeChat:
+
+```bash
+npm test
+```
+
+This will run a series of tests:
+1. Check Kimi CLI health
+2. Test `/status` command
+3. Test `/help` command
+4. Test `/projects` command
+5. Test `/new` command
+6. Test `/open` command
+
 ## How It Works
 
-1. The bot connects to your local **kimi web** instance via HTTP API
-2. User messages from WeChat are forwarded to Kimi
-3. Kimi's responses are streamed back to WeChat
-4. Conversation history is maintained per user (in-memory)
-
-## Architecture
+The bot uses the **Kimi Agent SDK** (`@moonshot-ai/kimi-agent-sdk`) to communicate directly with Kimi CLI:
 
 ```
-WeChat Message → WeCode Bot → Kimi Web API → Kimi AI
+WeChat Message → WeCode Bot → Kimi Agent SDK → Kimi AI
                      ↑                           ↓
               WeChat Response ← Streamed Response
 ```
 
-## Differences from OpenCode Version
+### Key Features
 
-| Feature | WeCode (OpenCode) | WeCode Kimi |
-|---------|------------------|-------------|
-| AI Backend | OpenCode Server | Kimi CLI Web |
-| Self-hosted | Yes | Yes (local) |
-| Model | Configurable | Kimi K2.5 |
-| Sessions | Persistent | In-memory |
-| Projects | Full API support | Basic support |
+- **Direct SDK Integration**: No need to run `kimi web` separately
+- **Session Management**: Maintains separate sessions per user
+- **Project Switching**: Support for multiple work directories
+- **Streaming Responses**: Real-time response streaming with typing indicators
+- **Auto-approve Tools**: YOLO mode for seamless operation
 
 ## Development
 
@@ -108,12 +115,58 @@ npm run dev
 # Build
 npm run build
 
+# Run tests
+npm test
+
 # Lint
 npm run lint
 
 # Format
 npm run format
 ```
+
+## Architecture
+
+### Main Components
+
+- **`src/kimi/client.ts`** - Kimi Agent SDK wrapper
+- **`src/handlers/`** - Message handlers (text, voice, media)
+- **`src/commands/`** - Bot commands implementation
+- **`src/wechat/`** - WeChat client and protocol handling
+- **`src/test/`** - Mock test suite
+
+### Configuration Options
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `KIMI_THINKING` | `true` | Enable thinking mode |
+| `KIMI_YOLO_MODE` | `true` | Auto-approve tool calls |
+| `KIMI_REQUEST_TIMEOUT_MS` | `300000` | Request timeout (5 min) |
+| `LOG_LEVEL` | `info` | Log verbosity |
+| `BOT_LOCALE` | `zh` | Bot language |
+
+## Troubleshooting
+
+### Error: "LLM is not set" or "Default model not found"
+
+This error means your Kimi CLI configuration has an invalid model. To fix:
+
+1. Check your current config:
+   ```bash
+   cat ~/.kimi/config.toml
+   ```
+
+2. Find available models:
+   ```bash
+   kimi models
+   ```
+
+3. Update the default model in `~/.kimi/config.toml`:
+   ```toml
+   default_model = "kimi-code/kimi-for-coding"  # Use your available model
+   ```
+
+> **Note**: `kimi-code/kimi-for-coding` is a special subscription offered by Moonshot (月之暗面) for Kimi Code CLI users.
 
 ## License
 
