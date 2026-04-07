@@ -5,7 +5,7 @@ export const handleStatus: CommandHandler = async (message, _args, client) => {
   const isHealthy = await kimiClient.checkHealth();
   
   if (isHealthy) {
-    const project = await kimiClient.getCurrentProject();
+    const project = await kimiClient.getCurrentProject(message.from);
     const statusText = project 
       ? `✅ Kimi Agent SDK 运行正常\n📁 当前项目: ${project.name}\n📂 路径: ${project.path}`
       : '✅ Kimi Agent SDK 运行正常\n📁 当前项目: 无';

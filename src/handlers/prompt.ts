@@ -30,6 +30,9 @@ export async function sendPrompt(
   let messageCount = 0;
   const MAX_INTERMEDIATE_MESSAGES = 5; // Leave 4 slots buffer (2 for final + 2 safety)
 
+  // Collect all thinking content
+  let allThinkingContent = '';
+
   try {
     // Send typing indicator
     await client.sendTyping(userId, 'typing');
@@ -50,7 +53,6 @@ export async function sendPrompt(
 
     // Stream response from Kimi
     let chunkCount = 0;
-    let thinkingContent = '';
     
     for await (const chunk of kimiClient.chatStream(userId, [{ role: 'user', content: promptText }])) {
       // Mark that we've received at least one chunk
@@ -62,26 +64,34 @@ export async function sendPrompt(
       chunkCount++;
       
       // Handle different chunk types
+      if (chunk.type === 'tool') {
+        // Skip tool calling messages - don't send to user
+        logger.debug(`Skipping tool chunk: ${chunk.content}`);
+        continue;
+      }
+      
       if (chunk.type === 'think') {
-        thinkingContent += chunk.content;
-        logger.debug(`Received thinking chunk ${chunkCount}: ${chunk.content.slice(0, 30)}...`);
-        continue; // Don't send thinking content to user yet
+        // Collect all thinking content
+        allThinkingContent += chunk.content;
+        logger.debug(`Received think chunk ${chunkCount}, total thinking: ${allThinkingContent.length} chars`);
+        continue;
       }
       
       // Regular text content
       fullResponse += chunk.content;
       logger.debug(`Received text chunk ${chunkCount}: ${chunk.content.slice(0, 30)}...`);
 
-      // Throttle message updates - but respect the message limit
+      // Send text updates independently (not batched with think content)
       const now = Date.now();
       const shouldSendUpdate = (
         now - lastSendTime >= throttleMs && 
         fullResponse !== lastSentChunk &&
-        messageCount < MAX_INTERMEDIATE_MESSAGES
+        messageCount < MAX_INTERMEDIATE_MESSAGES &&
+        chunk.content.length >= 5  // Skip text chunks shorter than 5 chars
       );
       
       if (shouldSendUpdate) {
-        await client.sendText(userId, fullResponse + ' ⏳', contextToken);
+        await client.sendText(userId, fullResponse, contextToken);
         lastSentChunk = fullResponse;
         lastSendTime = now;
         messageCount++;
@@ -89,15 +99,20 @@ export async function sendPrompt(
       }
     }
 
-    logger.debug(`Stream complete, total chunks: ${chunkCount}, response length: ${fullResponse.length}, messages sent: ${messageCount}`);
+    logger.debug(`Stream complete, total chunks: ${chunkCount}, thinking: ${allThinkingContent.length} chars, response: ${fullResponse.length} chars, messages sent: ${messageCount}`);
 
-    // Send final response
+    // First send all thinking content as one message (if any)
+    if (allThinkingContent) {
+      await client.sendText(userId, '💭 ' + allThinkingContent, contextToken);
+      messageCount++;
+      logger.debug(`Sent combined thinking message (${allThinkingContent.length} chars)`);
+    }
+
+    // Then send final text response
     if (fullResponse) {
       await client.sendText(userId, fullResponse, contextToken);
-    } else if (thinkingContent) {
-      // If only thinking content was received, send a summary
-      await client.sendText(userId, '💭 已思考完成，但未生成回复内容。', contextToken);
-    } else {
+    } else if (!allThinkingContent) {
+      // If no text and no thinking content was received
       await client.sendText(userId, '❌ 没有收到响应', contextToken);
     }
   } catch (error) {

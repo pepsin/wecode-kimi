@@ -154,10 +154,19 @@ export async function chat(userId: string, messages: ChatMessage[]): Promise<str
 }
 
 /**
- * Get current working directory/project info
+ * Get current working directory/project info for a user
  */
-export async function getCurrentProject(): Promise<{ path: string; name: string } | null> {
+export async function getCurrentProject(userId: string): Promise<{ path: string; name: string } | null> {
   try {
+    // First check user's active session
+    const userSession = userSessions.get(userId);
+    if (userSession && userSession.state !== 'closed') {
+      const sessionPath = userSession.workDir || process.cwd();
+      const name = sessionPath.split('/').pop() || sessionPath;
+      return { path: sessionPath, name };
+    }
+    
+    // Fallback to listing sessions
     const sessions = await listSessions(process.cwd());
     if (sessions.length > 0) {
       const sessionPath = sessions[0].workDir || process.cwd();
